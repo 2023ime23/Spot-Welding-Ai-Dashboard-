@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spot Weld Quality Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: rgba(56, 189, 248, 0.15);
+    --accent: #38bdf8;
+    --accent2: #0ea5e9;
+    --danger: #ef4444;
+    --danger-dim: rgba(239,68,68,0.15);
+    --success: #22c55e;
+    --success-dim: rgba(34,197,94,0.12);
+    --warning: #f59e0b;
+    --text: #e2e8f0;
+    --text-muted: #64748b;
+    --mono: 'Share Tech Mono', monospace;
+    --sans: 'Exo 2', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 60% 40% at 20% 10%, rgba(56,189,248,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 80% 80%, rgba(14,165,233,0.05) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* HEADER */
+  .header {
+    text-align: center;
+    margin-bottom: 24px;
+    padding-top: 8px;
+  }
+  .header .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .logo-icon {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .header p {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+  }
+  .header-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    margin-top: 14px;
+    opacity: 0.4;
+  }
+
+  /* STATUS BANNER */
+  .status-banner {
+    border-radius: 12px;
+    padding: 16px;
+    display: flex; align-items: center; gap: 14px;
+    margin-bottom: 20px;
+    border: 1px solid;
+    transition: all 0.4s ease;
+    position: relative;
+    overflow: hidden;
+  }
+  .status-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0.06;
+  }
+  .status-banner.good { border-color: rgba(34,197,94,0.4); background: var(--success-dim); }
+  .status-banner.good::before { background: var(--success); }
+  .status-banner.bad  { border-color: rgba(239,68,68,0.4); background: var(--danger-dim); }
+  .status-banner.bad::before  { background: var(--danger); }
+
+  .status-indicator {
+    width: 48px; height: 48px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; flex-shrink: 0;
+    transition: all 0.4s;
+  }
+  .status-banner.good .status-indicator { background: rgba(34,197,94,0.15); }
+  .status-banner.bad  .status-indicator { background: rgba(239,68,68,0.15); }
+
+  .status-text h2 { font-size: 16px; font-weight: 600; margin-bottom: 3px; }
+  .status-banner.good .status-text h2 { color: var(--success); }
+  .status-banner.bad  .status-text h2 { color: var(--danger); }
+  .status-text p { font-size: 12px; color: var(--text-muted); font-family: var(--mono); }
+
+  /* PULSE DOT */
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    position: absolute; top: 14px; right: 14px;
+    animation: pulse 2s infinite;
+  }
+  .status-banner.good .pulse-dot { background: var(--success); }
+  .status-banner.bad  .pulse-dot { background: var(--danger); }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform: scale(1); }
+    50% { opacity:0.4; transform: scale(1.5); }
+  }
+
+  /* METRICS GRID */
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    transition: border-color 0.3s;
+  }
+  .metric-card:hover { border-color: rgba(56,189,248,0.35); }
+  .metric-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    font-family: var(--mono);
+    margin-bottom: 8px;
+  }
+  .metric-value {
+    font-size: 28px;
+    font-weight: 700;
+    font-family: var(--mono);
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 4px;
+    transition: color 0.4s;
+  }
+  .metric-unit {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+  .metric-card.danger .metric-value { color: var(--danger); }
+  .metric-card.success .metric-value { color: var(--success); }
+
+  /* SLIDER SECTION */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 20px;
+  }
+  .panel-title {
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-family: var(--mono);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title::after {
+    content: '';
+    flex: 1; height: 1px;
+    background: linear-gradient(90deg, var(--border), transparent);
+  }
+
+  .slider-row {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 12px;
+  }
+  .slider-row label {
+    font-size: 12px; color: var(--text-muted);
+    font-family: var(--mono); width: 60px; flex-shrink: 0;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    flex: 1; height: 4px;
+    border-radius: 2px;
+    outline: none; cursor: pointer;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid var(--bg);
+    box-shadow: 0 0 8px rgba(56,189,248,0.5);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:active { transform: scale(1.2); }
+
+  .slider-val {
+    font-size: 13px; font-weight: 600;
+    font-family: var(--mono); color: var(--accent);
+    width: 54px; text-align: right; flex-shrink: 0;
+  }
+
+  .threshold-info {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--surface2);
+    border-radius: 8px; padding: 10px 12px;
+    font-size: 12px; font-family: var(--mono);
+    color: var(--text-muted);
+    border: 1px solid var(--border);
+  }
+  .threshold-info .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); flex-shrink:0; }
+  .threshold-info strong { color: var(--warning); }
+
+  /* CHART */
+  .chart-wrap {
+    position: relative;
+    width: 100%;
+    height: 220px;
+  }
+
+  /* TRAINING TABLE */
+  table {
+    width: 100%; border-collapse: collapse;
+    font-size: 13px; font-family: var(--mono);
+  }
+  th {
+    text-align: left; padding: 8px 0;
+    color: var(--text-muted); font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.1em;
+    border-bottom: 1px solid var(--border); font-weight: 400;
+  }
+  td { padding: 10px 0; border-bottom: 1px solid rgba(56,189,248,0.06); color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px; border-radius: 20px;
+    font-size: 10px; font-weight: 600; letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .badge.good { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+  .badge.bad  { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+
+  /* TAGS */
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag {
+    font-size: 11px; padding: 5px 12px;
+    border-radius: 20px; font-family: var(--mono);
+    border: 1px solid; transition: all 0.3s;
+  }
+  .tag.good { background: rgba(34,197,94,0.1); color: #4ade80; border-color: rgba(34,197,94,0.3); }
+  .tag.bad  { background: rgba(239,68,68,0.1); color: #f87171; border-color: rgba(239,68,68,0.3); }
+  .tag.neutral { background: var(--surface2); color: var(--text-muted); border-color: var(--border); }
+
+  /* FOOTER */
+  .footer {
+    text-align: center; margin-top: 24px;
+    font-size: 11px; color: var(--text-muted);
+    font-family: var(--mono); opacity: 0.5;
+  }
+
+  /* ALARM */
+  @keyframes screenFlash {
+    0%,100% { opacity: 0; }
+    50% { opacity: 1; }
+  }
+  @keyframes alarmShake {
+    0%,100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes alarmPulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.6); }
+    50% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
+  }
+  .flash-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(239,68,68,0.12);
+    pointer-events: none; z-index: 999;
+    animation: screenFlash 0.8s ease-in-out infinite;
+  }
+  .flash-overlay.active { display: block; }
+
+  .alarm-panel {
+    display: none;
+    background: rgba(239,68,68,0.08);
+    border: 1px solid rgba(239,68,68,0.5);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+    animation: alarmPulse 1s ease-in-out infinite, alarmShake 0.5s ease-in-out;
+  }
+  .alarm-panel.active { display: block; }
+  .alarm-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .alarm-title {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 14px; font-weight: 700;
+    color: #f87171; font-family: var(--mono);
+    text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .alarm-blink {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #ef4444;
+    animation: pulse 0.5s ease-in-out infinite;
+  }
+  .alarm-info {
+    font-size: 12px; color: #fca5a5;
+    font-family: var(--mono); line-height: 1.6;
+  }
+  .alarm-info span { color: #f87171; font-weight: 700; }
+  .mute-btn {
+    background: rgba(239,68,68,0.15);
+    border: 1px solid rgba(239,68,68,0.4);
+    color: #f87171; border-radius: 8px;
+    padding: 6px 14px; font-size: 11px;
+    font-family: var(--mono); cursor: pointer;
+    letter-spacing: 0.06em; text-transform: uppercase;
+    transition: all 0.2s; flex-shrink: 0;
+  }
+  .mute-btn:hover { background: rgba(239,68,68,0.3); }
+  .mute-btn.muted { background: var(--surface2); color: var(--text-muted); border-color: var(--border); }
+</style>
+</head>
+<body>
+
+<div class="flash-overlay" id="flashOverlay"></div>
+
+<div class="container">
+
+  <!-- ALARM PANEL -->
+  <div class="alarm-panel" id="alarmPanel">
+    <div class="alarm-header">
+      <div class="alarm-title">
+        <div class="alarm-blink"></div>
+        🚨 CRITICAL ALARM
+      </div>
+      <button class="mute-btn" id="muteBtn" onclick="toggleMute()">🔔 Mute</button>
+    </div>
+    <div class="alarm-info">
+      Temperature exceeded <span>400°C</span> threshold!<br>
+      Spot weld integrity at risk — energy saving disabled.<br>
+      Reduce current below <span>196 A</span> immediately.
+    </div>
+  </div>
+
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <h1>Spot Weld Monitor</h1>
+    </div>
+    <p>AI-powered quality &amp; energy analysis</p>
+    <div class="header-divider"></div>
+  </div>
+
+  <div class="status-banner good" id="statusBanner">
+    <div class="status-indicator" id="statusIcon">✅</div>
+    <div class="status-text">
+      <h2 id="statusTitle">Weld Quality: Good</h2>
+      <p id="statusDesc">Temperature below 400°C — energy saving active</p>
+    </div>
+    <div class="pulse-dot"></div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric-card" id="cardCurrent">
+      <div class="metric-label">Current</div>
+      <div class="metric-value" id="mCurrent">80</div>
+      <div class="metric-unit">Amperes (A)</div>
+    </div>
+    <div class="metric-card" id="cardTemp">
+      <div class="metric-label">Predicted Temp</div>
+      <div class="metric-value" id="mTemp">—</div>
+      <div class="metric-unit">°Celsius</div>
+    </div>
+    <div class="metric-card" id="cardStrength">
+      <div class="metric-label">Weld Strength</div>
+      <div class="metric-value" id="mStrength">—</div>
+      <div class="metric-unit">status</div>
+    </div>
+    <div class="metric-card" id="cardEnergy">
+      <div class="metric-label">Energy Saving</div>
+      <div class="metric-value" id="mEnergy">—</div>
+      <div class="metric-unit">mode</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Control Panel</div>
+    <div class="slider-row">
+      <label for="currentSlider">Current</label>
+      <input type="range" id="currentSlider" min="0" max="300" step="1" value="80">
+      <span class="slider-val" id="currentVal">80 A</span>
+    </div>
+    <div class="threshold-info">
+      <div class="dot"></div>
+      <span>Critical threshold: <strong>400°C</strong> reached at ≈ 196 A</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Temperature vs Current</div>
+    <div class="chart-wrap">
+      <canvas id="weldChart" role="img" aria-label="Line chart of predicted temperature vs welding current. Red zone above 400°C indicates poor weld quality.">Temperature rises with current; above ~196A weld enters danger zone above 400°C.</canvas>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Training Data</div>
+    <table>
+      <thead>
+        <tr><th>Current (A)</th><th>Temperature (°C)</th><th>Quality</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>20 A</td><td>77 °C</td><td><span class="badge good">Good</span></td></tr>
+        <tr><td>120 A</td><td>200 °C</td><td><span class="badge good">Good</span></td></tr>
+        <tr><td>220 A</td><td>554 °C</td><td><span class="badge bad">Poor</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">System Status</div>
+    <div class="tags" id="tagRow">
+      <span class="tag neutral" id="tagQuality">Quality: —</span>
+      <span class="tag neutral" id="tagEnergy">Energy: —</span>
+      <span class="tag neutral" id="tagBreak">Weld: —</span>
+    </div>
+  </div>
+
+  <div class="footer">Spot Weld AI Monitor v1.0 · Polynomial Regression Model</div>
+</div>
+
+<script>
+const trainingData = [
+  { current: 20,  temp: 77  },
+  { current: 120, temp: 200 },
+  { current: 220, temp: 554 }
+];
+
+function polynomialRegression(data) {
+  const n = data.length;
+  const sumX  = data.reduce((s,d) => s + d.current, 0);
+  const sumX2 = data.reduce((s,d) => s + d.current**2, 0);
+  const sumX3 = data.reduce((s,d) => s + d.current**3, 0);
+  const sumX4 = data.reduce((s,d) => s + d.current**4, 0);
+  const sumY  = data.reduce((s,d) => s + d.temp, 0);
+  const sumXY = data.reduce((s,d) => s + d.current * d.temp, 0);
+  const sumX2Y= data.reduce((s,d) => s + d.current**2 * d.temp, 0);
+  const mat = [
+    [n,    sumX,  sumX2,  sumY ],
+    [sumX, sumX2, sumX3,  sumXY],
+    [sumX2,sumX3, sumX4, sumX2Y]
+  ];
+  for(let col=0; col<3; col++){
+    let maxRow=col;
+    for(let row=col+1; row<3; row++) if(Math.abs(mat[row][col])>Math.abs(mat[maxRow][col])) maxRow=row;
+    [mat[col], mat[maxRow]] = [mat[maxRow], mat[col]];
+    for(let row=col+1; row<3; row++){
+      const f = mat[row][col]/mat[col][col];
+      for(let k=col; k<=3; k++) mat[row][k] -= f*mat[col][k];
+    }
+  }
+  const c = [0,0,0];
+  for(let i=2; i>=0; i--){
+    c[i] = mat[i][3];
+    for(let j=i+1; j<3; j++) c[i] -= mat[i][j]*c[j];
+    c[i] /= mat[i][i];
+  }
+  return c;
+}
+
+const [a, b, c2] = polynomialRegression(trainingData);
+function predict(x){ return a + b*x + c2*x*x; }
+
+const THRESHOLD = 400;
+
+/* ---- ALARM STATE ---- */
+let alarmMuted = false;
+let alarmActive = false;
+let beepInterval = null;
+let audioCtx = null;
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function beep() {
+  if (alarmMuted) return;
+  try {
+    const ctx = getAudioCtx();
+    const freqs = [880, 660, 880];
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0, ctx.currentTime + i * 0.18);
+      gain.gain.linearRampToValueAtTime(0.18, ctx.currentTime + i * 0.18 + 0.02);
+      gain.gain.linearRampToValueAtTime(0.0,  ctx.currentTime + i * 0.18 + 0.15);
+      osc.start(ctx.currentTime + i * 0.18);
+      osc.stop(ctx.currentTime + i * 0.18 + 0.18);
+    });
+  } catch(e) {}
+}
+
+function startAlarm() {
+  if (alarmActive) return;
+  alarmActive = true;
+  document.getElementById('alarmPanel').classList.add('active');
+  document.getElementById('flashOverlay').classList.add('active');
+  beep();
+  beepInterval = setInterval(beep, 1800);
+}
+
+function stopAlarm() {
+  if (!alarmActive) return;
+  alarmActive = false;
+  document.getElementById('alarmPanel').classList.remove('active');
+  document.getElementById('flashOverlay').classList.remove('active');
+  clearInterval(beepInterval);
+  beepInterval = null;
+}
+
+function toggleMute() {
+  alarmMuted = !alarmMuted;
+  const btn = document.getElementById('muteBtn');
+  btn.textContent = alarmMuted ? '🔕 Unmute' : '🔔 Mute';
+  btn.classList.toggle('muted', alarmMuted);
+}
+
+/* ---- CHART ---- */
+const xs = Array.from({length:61}, (_,i)=>i*5);
+const ys = xs.map(x=>Math.max(0, predict(x)));
+
+const ctx = document.getElementById('weldChart').getContext('2d');
+const chart = new Chart(ctx, {
+  type:'line',
+  data:{
+    labels: xs,
+    datasets:[
+      {
+        label:'Predicted Temp (°C)',
+        data: ys,
+        borderWidth: 2.5,
+        pointRadius: 0,
+        fill: true,
+        backgroundColor: 'rgba(56,189,248,0.06)',
+        tension: 0.4,
+        segment: {
+          borderColor: ctx => ctx.p1.parsed.y >= THRESHOLD ? '#ef4444' : '#38bdf8'
+        }
+      },
+      {
+        label:'Training Points',
+        data: trainingData.map(d=>({x:d.current, y:d.temp})),
+        type:'scatter',
+        pointRadius:7,
+        pointBackgroundColor: trainingData.map(d=>d.temp>=THRESHOLD ? '#ef4444' : '#22c55e'),
+        pointBorderColor:'#0a0e1a',
+        pointBorderWidth:2,
+        showLine:false
+      }
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false,
+    plugins:{
+      legend:{ display:false },
+      tooltip:{
+        backgroundColor:'#111827',
+        borderColor:'rgba(56,189,248,0.3)',
+        borderWidth:1,
+        titleColor:'#38bdf8',
+        bodyColor:'#e2e8f0',
+        callbacks:{
+          title: items => `Current: ${items[0].label} A`,
+          label: item => `Temp: ${Math.round(item.raw)} °C`
+        }
+      }
+    },
+    scales:{
+      x:{
+        title:{ display:true, text:'Current (A)', color:'#64748b', font:{size:11} },
+        ticks:{ color:'#64748b', font:{size:10}, maxTicksLimit:7 },
+        grid:{ color:'rgba(56,189,248,0.06)' },
+        border:{ color:'rgba(56,189,248,0.15)' }
+      },
+      y:{
+        title:{ display:true, text:'Temp (°C)', color:'#64748b', font:{size:11} },
+        ticks:{ color:'#64748b', font:{size:10} },
+        grid:{ color:'rgba(56,189,248,0.06)' },
+        border:{ color:'rgba(56,189,248,0.15)' },
+        min:0
+      }
+    }
+  }
+});
+
+function updateDash(current){
+  const temp = Math.round(predict(current));
+  const isGood = temp < THRESHOLD;
+
+  document.getElementById('mCurrent').textContent = current;
+  document.getElementById('mTemp').textContent = temp;
+  document.getElementById('mStrength').textContent = isGood ? 'OK' : 'RISK';
+  document.getElementById('mEnergy').textContent = isGood ? 'ON' : 'OFF';
+
+  ['cardTemp','cardStrength','cardEnergy'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('danger','success');
+    el.classList.add(isGood ? 'success' : 'danger');
+  });
+
+  const banner = document.getElementById('statusBanner');
+  banner.className = 'status-banner ' + (isGood ? 'good' : 'bad');
+  document.getElementById('statusIcon').textContent = isGood ? '✅' : '⚠️';
+  document.getElementById('statusTitle').textContent = isGood ? 'Weld Quality: Good' : 'Weld Quality: Poor';
+  document.getElementById('statusDesc').textContent = isGood
+    ? `Temp ${temp}°C — below 400°C, energy saving active`
+    : `Temp ${temp}°C — above 400°C, weld break risk!`;
+
+  const tQ = document.getElementById('tagQuality');
+  const tE = document.getElementById('tagEnergy');
+  const tB = document.getElementById('tagBreak');
+  tQ.textContent = isGood ? 'Quality: Good' : 'Quality: Poor';
+  tQ.className = 'tag ' + (isGood ? 'good' : 'bad');
+  tE.textContent = isGood ? 'Energy Saving: ON' : 'Energy Saving: OFF';
+  tE.className = 'tag ' + (isGood ? 'good' : 'bad');
+  tB.textContent = isGood ? 'Weld: Intact' : 'Weld: Break Risk';
+  tB.className = 'tag ' + (isGood ? 'good' : 'bad');
+
+  if(chart.data.datasets.length < 3){
+    chart.data.datasets.push({
+      label:'Current position',
+      data:[{x:current, y:temp}],
+      type:'scatter',
+      pointRadius:9,
+      pointStyle:'triangle',
+      pointBackgroundColor: isGood ? '#22c55e' : '#ef4444',
+      pointBorderColor:'#0a0e1a',
+      pointBorderWidth:2,
+      showLine:false
+    });
+  } else {
+    chart.data.datasets[2].data = [{x:current, y:temp}];
+    chart.data.datasets[2].pointBackgroundColor = isGood ? '#22c55e' : '#ef4444';
+  }
+  chart.update('none');
+
+  /* trigger / clear alarm */
+  if (!isGood) startAlarm();
+  else stopAlarm();
+}
+
+const slider = document.getElementById('currentSlider');
+const valLbl = document.getElementById('currentVal');
+
+slider.addEventListener('input', () => {
+  const v = parseInt(slider.value);
+  valLbl.textContent = v + ' A';
+  updateDash(v);
+});
+
+updateDash(80);
+</script>
+</body>
+</html>
